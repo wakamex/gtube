@@ -183,6 +183,16 @@ static const char *published_hash(const char *sums_url, const char *name, const 
     return found ? NULL : "the release publishes no checksum for this file";
 }
 
+// Renames from to to, trying again for up to 10 s: on Windows, an antivirus scanning a file just
+// written (Microsoft Defender, a downloaded 24 MB yt-dlp) holds it open, and the rename fails meanwhile.
+static bool rename_patiently(const char *from, const char *to) {
+    for (int tries = 0; tries < 40; tries++) {
+        if (SDL_RenamePath(from, to)) return true;
+        SDL_Delay(250);
+    }
+    return false;
+}
+
 // Downloads `url` to `to` if it matches the checksum `want`; NULL, or an error message.
 static const char *download_checked(const char *url, const char *want, const char *to) {
     char tmp[1300], got[65];
@@ -193,7 +203,7 @@ static const char *download_checked(const char *url, const char *want, const cha
         return "the download does not match its published checksum; not using it";
     }
     SDL_RemovePath(to);
-    return SDL_RenamePath(tmp, to) ? NULL : "could not move the download into place";
+    return rename_patiently(tmp, to) ? NULL : "could not move the download into place";
 }
 
 // Unpacks a zip into dir, with the system's own tar (Windows 10 and later read zip with it) or unzip.
@@ -298,7 +308,7 @@ static const char *install_ytdlp(tools *t, const char *bin, const char *have) {
     if (!ok || !exists(exe)) return remove_all(part), "could not unpack yt-dlp";
     make_executable(exe);
     remove_all(dir);
-    if (!SDL_RenamePath(part, dir)) return remove_all(part), "could not move yt-dlp into place";
+    if (!rename_patiently(part, dir)) return remove_all(part), "could not move yt-dlp into place";
     use_ytdlp(t, bin, want);
     stamp_ytdlp(bin, want);
     SDL_Log("tools: yt-dlp %.12s installed", want);
