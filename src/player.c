@@ -549,7 +549,8 @@ void player_update(player *p) {
         p->now->started = true;
         p->failures = 0;
         SDL_LockMutex(p->lock);
-        if (!strcmp(p->status, NEED_SIGNIN) || !strcmp(p->status, "trying again")) p->status[0] = 0;  // signing in, or the network, works again
+        if (!strcmp(p->status, NEED_SIGNIN) || !strcmp(p->status, "trying again") || !strncmp(p->status, "connection lost", 15))
+            p->status[0] = 0;  // signing in, or the network, works again (also for a song after the one that lost it)
         SDL_Log("player: playing \"%s\", at %.3f s", p->current >= 0 ? p->queue[p->current].title : "", player_position(p));
         SDL_UnlockMutex(p->lock);
     }
